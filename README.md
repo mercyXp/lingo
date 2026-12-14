@@ -1,6 +1,6 @@
 # Lingo
 
-Lingo is a multilingual language-learning platform focused on learning from a learner's own reading material. This repository is at the foundation stage: the first increment establishes the application shell, language configuration, and API entry point.
+Lingo is a multilingual language-learning platform focused on learning from a learner's own reading material. The current increment builds on the foundation with a multilingual dashboard and dedicated overviews for each learning module; learning data and provider integrations are not yet connected.
 
 ## Architecture
 
@@ -42,8 +42,8 @@ The API currently exposes `GET /health` only. It does not yet store user data or
 
 ## Implementation roadmap
 
-1. **Foundation (current):** application shell and routing, UI language dictionaries, original/target language setup, basic responsive styles, API health endpoint.
-2. **Core UI:** complete the dashboard and module screens with transparent empty states and language-aware instructions.
+1. **Foundation (complete):** application shell and routing, UI language dictionaries, original/target language setup, responsive styles, API health endpoint.
+2. **Core UI (current):** dashboard, module overviews, responsive layouts, and honest empty states in the selected original language.
 3. **Reading workflow:** secure file/text/URL intake, PDF/DOCX previews, page and passage selection, document parsing limits.
 4. **Reading assistance:** configurable speech/AI adapters, recording consent, transcription/alignment, feedback, vocabulary, and passage-based comprehension.
 5. **Other learning modules:** writing assessment, speaking practice, vocabulary revision, and persisted progress.
@@ -51,8 +51,8 @@ The API currently exposes `GET /health` only. It does not yet store user data or
 
 ## Current implementation status
 
-- **Implemented:** responsive application shell, route navigation, onboarding/settings for original and target language, local browser persistence for these settings, English/Russian/French/German/Spanish interface dictionaries, and API health check.
-- **Foundation-only:** module routes are honest placeholders; they do not claim to provide lessons or learner progress.
+- **Implemented:** responsive application shell and dashboard, dedicated Reading/Writing/Speaking/Vocabulary/Progress overviews, onboarding/settings for original and target language, local browser persistence for language settings, English/Russian/French/German/Spanish interface dictionaries, and API health check.
+- **UI only:** module pages outline the intended workflows and show accurate empty/planned states; they do not process content, assess writing, record audio, or store learning activity.
 - **Not implemented:** authentication, backend/database persistence, document import/preview, OCR, AI, speech recognition, pronunciation scoring, and external-service integrations.
 
 ## Dependencies and integration risks
