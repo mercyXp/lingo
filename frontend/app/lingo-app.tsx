@@ -1,11 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/app/language-provider";
+import { ProgressOverview } from "@/features/progress/progress-overview";
 import { ReadingSession } from "@/features/reading/reading-session";
+import { SpeakingPractice } from "@/features/speaking/speaking-practice";
+import { VocabularyLibrary } from "@/features/vocabulary/vocabulary-library";
+import { WritingPractice } from "@/features/writing/writing-practice";
 import { getLanguage, languages, type LanguageCode } from "@/lib/languages";
+import { useLearningData } from "@/lib/use-learning-data";
 import type { TranslationKey } from "@/i18n/translations";
 
 type Section = "dashboard" | "reading" | "writing" | "speaking" | "vocabulary" | "progress" | "settings";
@@ -105,8 +111,7 @@ function Onboarding() {
     <div className="onboarding-backdrop">
       <section aria-labelledby="onboarding-heading" aria-modal="true" className="onboarding-card" role="dialog">
         <div className="onboarding-brand">
-          <span aria-hidden="true" className="brand-mark">L</span>
-          <span className="brand-name">lingo</span>
+          <Image alt={t("productName")} className="brand-logo" height={1024} src="/lingo_logo.png" width={1536} />
         </div>
         <h2 id="onboarding-heading">{t("onboardingTitle")}</h2>
         <p>{t("onboardingDetail")}</p>
@@ -129,6 +134,7 @@ function Onboarding() {
 
 function Dashboard() {
   const { t } = useLanguage();
+  const learningData = useLearningData();
   const shortcuts: { section: Exclude<Section, "dashboard" | "settings" | "vocabulary" | "progress">; description: TranslationKey; icon: string }[] = [
     { section: "reading", description: "moduleReadingIntro", icon: "▤" },
     { section: "writing", description: "moduleWritingIntro", icon: "✎" },
@@ -158,14 +164,14 @@ function Dashboard() {
             <h3>{t("yourActivity")}</h3>
             <span aria-hidden="true" className="card-symbol">◷</span>
           </div>
-          <p className="empty-copy">{t("activityEmpty")}</p>
+          <p className="empty-copy">{learningData.activities.length ? t("activityCount").replace("{count}", String(learningData.activities.length)) : t("activityEmpty")}</p>
         </section>
         <section className="overview-card">
           <div className="card-heading">
             <h3>{t("savedVocabulary")}</h3>
             <span aria-hidden="true" className="card-symbol">▧</span>
           </div>
-          <p className="empty-copy">{t("vocabularyEmpty")}</p>
+          <p className="empty-copy">{learningData.words.length ? t("savedWordCount").replace("{count}", String(learningData.words.length)) : t("vocabularyEmpty")}</p>
         </section>
       </div>
 
@@ -396,89 +402,124 @@ function ReadingPage() {
 
   return (
     <>
-      <PageHeading description="moduleReadingIntro" section="reading" />
-      <LanguageContextCard />
-      <section aria-labelledby="reading-sources-heading" className="reading-workflow">
-        <div className="section-heading">
-          <div>
-            <h2 id="reading-sources-heading">{t("chooseReadingSource")}</h2>
-            <p>{t("readingNext")}</p>
-          </div>
-          <span className="status-badge"><span />{t("readingReadyLabel")}</span>
-        </div>
-
-        <div aria-label={t("chooseReadingSource")} className="reading-source-tabs" role="tablist">
-          {(["paste", "file", "url"] as const).map((item) => {
-            const labels: Record<ReadingSource, TranslationKey> = {
-              paste: "readingPasteTitle",
-              file: "readingFileTitle",
-              url: "readingWebTitle",
-            };
-            return (
-              <button
-                aria-selected={source === item}
-                className={`reading-source-tab${source === item ? " active" : ""}`}
-                key={item}
-                disabled={isImporting}
-                onClick={() => chooseNewSource(item)}
-                role="tab"
-                type="button"
-              >
-                {t(labels[item])}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="reading-import-panel">
-          {source === "paste" ? (
-            <div className="reading-import-content">
-              <label htmlFor="reading-paste">{t("readingPasteTitle")}</label>
-              <p>{t("readingPasteDetail")}</p>
-              <textarea
-                id="reading-paste"
-                lang={preferences.target}
-                maxLength={200_000}
-                onChange={(event) => setPastedText(event.target.value)}
-                placeholder={t("readingPastePlaceholder")}
-                value={pastedText}
-              />
-              <button className="primary-button" disabled={isImporting || !pastedText.trim()} onClick={importPastedText} type="button">
-                {isImporting ? t("readingImporting") : t("readingImportText")}
-              </button>
-            </div>
-          ) : null}
-          {source === "file" ? (
-            <div className="reading-import-content">
-              <label htmlFor="reading-file">{t("readingFileTitle")}</label>
-              <p>{t("readingFileDetail")}</p>
-              <input accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" disabled={isImporting} id="reading-file" onChange={(event) => importFile(event.target.files?.[0])} type="file" />
-              <p className="reading-hint">{t("readingFileLimit")}</p>
-            </div>
-          ) : null}
-          {source === "url" ? (
-            <div className="reading-import-content">
-              <label htmlFor="reading-url">{t("readingUrlLabel")}</label>
-              <p>{t("readingWebDetail")}</p>
-              <div className="reading-url-row">
-                <input autoComplete="url" id="reading-url" onChange={(event) => setWebpageUrl(event.target.value)} placeholder={t("readingUrlPlaceholder")} type="url" value={webpageUrl} />
-                <button className="primary-button" disabled={isImporting || !webpageUrl.trim()} onClick={importWebpage} type="button">
-                  {isImporting ? t("readingImporting") : t("readingFetchPage")}
-                </button>
-              </div>
-              <p className="reading-hint">{t("readingUrlSafety")}</p>
-            </div>
-          ) : null}
-          {uploadProgress !== null ? (
-            <div aria-live="polite" className="reading-upload-progress">
-              <progress aria-label={t("readingImporting")} max={100} value={uploadProgress} />
-              <span>{t("readingUploadProgress").replace("{percent}", String(uploadProgress))}</span>
-            </div>
-          ) : null}
-          {isImporting ? <p aria-live="polite" className="reading-loading">{t("readingImporting")}</p> : null}
-          {errorKey ? <p aria-live="polite" className="reading-error" role="alert">{t(errorKey)}</p> : null}
+      <section aria-labelledby="reading-page-title" className="reading-page-hero">
+        <div aria-hidden="true" className="reading-hero-icon">▤</div>
+        <div className="reading-hero-copy">
+          <p className="eyebrow">{t("homeEyebrow")}</p>
+          <h1 className="page-title" id="reading-page-title">{t("reading")}</h1>
+          <p className="page-subtitle">{t("moduleReadingIntro")}</p>
         </div>
       </section>
+
+      <div className="reading-layout-grid">
+        <section aria-labelledby="reading-sources-heading" className="reading-workflow">
+          <div className="section-heading">
+            <div>
+              <h2 id="reading-sources-heading">{t("chooseReadingSource")}</h2>
+              <p>{t("readingNext")}</p>
+            </div>
+            <span className="status-badge"><span />{t("readingReadyLabel")}</span>
+          </div>
+
+          <div aria-label={t("chooseReadingSource")} className="reading-source-tabs" role="tablist">
+            {(["paste", "file", "url"] as const).map((item) => {
+              const labels: Record<ReadingSource, TranslationKey> = {
+                paste: "readingPasteTitle",
+                file: "readingFileTitle",
+                url: "readingWebTitle",
+              };
+              const icons: Record<ReadingSource, string> = { paste: "▤", file: "↑", url: "↗" };
+              return (
+                <button
+                  aria-selected={source === item}
+                  className={`reading-source-tab${source === item ? " active" : ""}`}
+                  key={item}
+                  disabled={isImporting}
+                  onClick={() => chooseNewSource(item)}
+                  role="tab"
+                  type="button"
+                >
+                  <span aria-hidden="true" className="reading-source-icon">{icons[item]}</span>{t(labels[item])}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="reading-import-panel">
+            {source === "paste" ? (
+              <div className="reading-import-content">
+                <label htmlFor="reading-paste">{t("readingPasteTitle")}</label>
+                <p>{t("readingPasteDetail")}</p>
+                <textarea
+                  id="reading-paste"
+                  lang={preferences.target}
+                  maxLength={200_000}
+                  onChange={(event) => setPastedText(event.target.value)}
+                  placeholder={t("readingPastePlaceholder")}
+                  value={pastedText}
+                />
+                <button className="primary-button" disabled={isImporting || !pastedText.trim()} onClick={importPastedText} type="button">
+                  {isImporting ? t("readingImporting") : t("readingImportText")}
+                </button>
+              </div>
+            ) : null}
+            {source === "file" ? (
+              <div
+                aria-label={t("readingFileTitle")}
+                className="reading-file-dropzone"
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  importFile(event.dataTransfer.files[0]);
+                }}
+              >
+                <span aria-hidden="true" className="reading-upload-icon">↑</span>
+                <strong>{t("readingFileTitle")}</strong>
+                <p>{t("readingFileDetail")}</p>
+                <label className="reading-file-picker" htmlFor="reading-file">{t("readingChooseFile")}</label>
+                <input aria-label={t("readingChooseFile")} className="reading-file-input" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" disabled={isImporting} id="reading-file" onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  importFile(file);
+                }} type="file" />
+                <p className="reading-hint">{t("readingFileLimit")}</p>
+              </div>
+            ) : null}
+            {source === "url" ? (
+              <div className="reading-import-content">
+                <label htmlFor="reading-url">{t("readingUrlLabel")}</label>
+                <p>{t("readingWebDetail")}</p>
+                <div className="reading-url-row">
+                  <input autoComplete="url" id="reading-url" onChange={(event) => setWebpageUrl(event.target.value)} placeholder={t("readingUrlPlaceholder")} type="url" value={webpageUrl} />
+                  <button className="primary-button" disabled={isImporting || !webpageUrl.trim()} onClick={importWebpage} type="button">
+                    {isImporting ? t("readingImporting") : t("readingFetchPage")}
+                  </button>
+                </div>
+                <p className="reading-hint">{t("readingUrlSafety")}</p>
+              </div>
+            ) : null}
+            {uploadProgress !== null ? (
+              <div aria-live="polite" className="reading-upload-progress">
+                <progress aria-label={t("readingImporting")} max={100} value={uploadProgress} />
+                <span>{t("readingUploadProgress").replace("{percent}", String(uploadProgress))}</span>
+              </div>
+            ) : null}
+            {isImporting ? <p aria-live="polite" className="reading-loading">{t("readingImporting")}</p> : null}
+            {errorKey ? <p aria-live="polite" className="reading-error" role="alert">{t(errorKey)}</p> : null}
+          </div>
+        </section>
+        <aside aria-labelledby="reading-how-heading" className="reading-how-card">
+          <h2 id="reading-how-heading"><span aria-hidden="true">✦</span>{t("readingHowItWorks")}</h2>
+          <ol>
+            <li><span>1</span>{t("readingStepImport")}</li>
+            <li><span>2</span>{t("readingStepSelect")}</li>
+            <li><span>3</span>{t("readingStepRead")}</li>
+            <li><span>4</span>{t("readingStepReview")}</li>
+          </ol>
+          <div className="reading-how-wave" aria-hidden="true"><span>∿</span><i>●</i><span>∿</span></div>
+          <p>{t("readingHowNote")}</p>
+        </aside>
+      </div>
 
       {readingDocument ? (
         <section aria-labelledby="reading-preview-heading" className="reading-preview-panel">
@@ -563,26 +604,11 @@ function ReadingPage() {
 
 function WritingPage() {
   const { t } = useLanguage();
-  const steps = ["writingStepTopic", "writingStepDraft", "writingStepFeedback"] as const;
   return (
     <>
       <PageHeading description="moduleWritingIntro" section="writing" />
       <LanguageContextCard />
-      <section aria-labelledby="writing-workflow-heading" className="module-panel">
-        <div className="section-heading">
-          <div>
-            <h2 id="writing-workflow-heading">{t("writingWorkflowTitle")}</h2>
-            <p>{t("writingWorkflowDetail")}</p>
-          </div>
-          <span className="status-badge"><span />{t("plannedFeature")}</span>
-        </div>
-        <ol className="workflow-steps">
-          {steps.map((step, index) => (
-            <li key={step}><span className="step-number">{index + 1}</span><span>{t(step)}</span></li>
-          ))}
-        </ol>
-        <p className="module-notice"><span aria-hidden="true">✧</span>{t("writingNotConnected")}</p>
-      </section>
+      <WritingPractice />
     </>
   );
 }
@@ -593,15 +619,7 @@ function SpeakingPage() {
     <>
       <PageHeading description="moduleSpeakingIntro" section="speaking" />
       <LanguageContextCard />
-      <section aria-labelledby="speaking-setup-heading" className="speaking-panel">
-        <div aria-hidden="true" className="audio-orbit"><span>◖</span></div>
-        <div className="speaking-copy">
-          <span className="status-badge"><span />{t("plannedFeature")}</span>
-          <h2 id="speaking-setup-heading">{t("speakingSetupTitle")}</h2>
-          <p>{t("speakingNotConnected")}</p>
-          <p className="privacy-callout">{t("speakingNoRecording")}</p>
-        </div>
-      </section>
+      <SpeakingPractice />
     </>
   );
 }
@@ -612,12 +630,7 @@ function VocabularyPage() {
     <>
       <PageHeading description="moduleVocabularyIntro" section="vocabulary" />
       <LanguageContextCard />
-      <section aria-labelledby="vocabulary-empty-heading" className="empty-state-panel">
-        <span aria-hidden="true" className="empty-state-icon">▧</span>
-        <h2 id="vocabulary-empty-heading">{t("vocabularyEmptyTitle")}</h2>
-        <p>{t("vocabularyEmptyDetail")}</p>
-        <span className="status-badge"><span />{t("plannedFeature")}</span>
-      </section>
+      <VocabularyLibrary />
     </>
   );
 }
@@ -627,12 +640,8 @@ function ProgressPage() {
   return (
     <>
       <PageHeading description="moduleProgressIntro" section="progress" />
-      <section aria-labelledby="progress-empty-heading" className="empty-state-panel">
-        <span aria-hidden="true" className="empty-state-icon">↗</span>
-        <h2 id="progress-empty-heading">{t("progressEmptyTitle")}</h2>
-        <p>{t("progressEmptyDetail")}</p>
-        <span className="privacy-callout">{t("progressScope")}</span>
-      </section>
+      <ProgressOverview />
+      <p className="privacy-callout progress-scope-note">{t("progressScope")}</p>
     </>
   );
 }
@@ -673,8 +682,7 @@ export function LingoApp({ section: rawSection }: { section?: string }) {
     <div className="app-shell">
       <aside className="sidebar">
         <Link aria-label={t("productName")} className="brand" href="/">
-          <span aria-hidden="true" className="brand-mark">L</span>
-          <span className="brand-name">{t("productName")}</span>
+          <Image alt="" className="brand-logo" height={1024} src="/lingo_logo.png" width={1536} />
         </Link>
         <p className="brand-tagline">{t("tagline")}</p>
         <p className="nav-label">{t("homeEyebrow")}</p>
@@ -690,7 +698,7 @@ export function LingoApp({ section: rawSection }: { section?: string }) {
       <div className="main-area">
         <header className="topbar">
           <Link aria-label={t("productName")} className="mobile-brand" href="/">
-            <span aria-hidden="true" className="brand-mark">L</span><span className="brand-name">{t("productName")}</span>
+            <Image alt="" className="brand-logo" height={1024} src="/lingo_logo.png" width={1536} />
           </Link>
           <span className="topbar-kicker">{t("tagline")}</span>
           <div aria-label={`${t("originalLanguage")}: ${original.name}; ${t("targetLanguage")}: ${target.name}`} className="language-pills">

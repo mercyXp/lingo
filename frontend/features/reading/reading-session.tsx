@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/app/language-provider";
 import type { TranslationKey } from "@/i18n/translations";
+import { addReviewWords, recordLearningActivity } from "@/lib/learning-data";
 import { getLanguage, type LanguageCode } from "@/lib/languages";
 import { alignReadingWords, splitReadingSentences, tokenizeReadingWords, type ReadingWordStatus } from "@/lib/reading-alignment";
 
@@ -72,6 +73,7 @@ export function ReadingSession({
   const completedSentenceTranscriptsRef = useRef<string[]>([]);
   const finishRequestedRef = useRef(false);
   const recognitionErrorRef = useRef(false);
+  const completionRecordedRef = useRef(false);
 
   const sentences = useMemo(() => splitReadingSentences(passage), [passage]);
   const currentSentence = sentences[Math.min(sentenceIndex, Math.max(sentences.length - 1, 0))] ?? passage;
@@ -230,6 +232,7 @@ export function ReadingSession({
   }
 
   function restartSession() {
+    completionRecordedRef.current = false;
     transcriptRef.current = "";
     sentenceTranscriptRef.current = "";
     completedSentenceTranscriptsRef.current = [];
@@ -280,6 +283,13 @@ export function ReadingSession({
       })
       .slice(0, 12);
   }, [showWholePassage, passage, currentSentence, transcript, sentenceTranscript, isComplete, status]);
+
+  useEffect(() => {
+    if (!isComplete || completionRecordedRef.current) return;
+    completionRecordedRef.current = true;
+    recordLearningActivity("reading", tokenizeReadingWords(passage).length);
+    addReviewWords(needsReview.map(({ word }) => word), target, original);
+  }, [isComplete, needsReview, passage, target, original]);
 
   let cursor = 0;
   const highlightedText = displayedWords.map((word, index) => {
