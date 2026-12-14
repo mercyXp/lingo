@@ -10,7 +10,7 @@ import { ReadingSession } from "@/features/reading/reading-session";
 import { SpeakingPractice } from "@/features/speaking/speaking-practice";
 import { VocabularyLibrary } from "@/features/vocabulary/vocabulary-library";
 import { WritingPractice } from "@/features/writing/writing-practice";
-import { getLanguage, languages, type LanguageCode } from "@/lib/languages";
+import { languages, type LanguageCode } from "@/lib/languages";
 import { useLearningData } from "@/lib/use-learning-data";
 import type { TranslationKey } from "@/i18n/translations";
 
@@ -255,19 +255,6 @@ function PageHeading({ section, description }: { section: Exclude<Section, "dash
       </div>
       <span aria-hidden="true" className="module-hero-decoration">{icons[section]}</span>
     </section>
-  );
-}
-
-function LanguageContextCard() {
-  const { preferences, t } = useLanguage();
-  const original = getLanguage(preferences.original);
-  const target = getLanguage(preferences.target);
-  return (
-    <div className="module-language-context">
-      <span>{t("originalLanguage")} <strong>{original.flag} {original.nativeName}</strong></span>
-      <span aria-hidden="true" className="pill-arrow">→</span>
-      <span>{t("targetLanguage")} <strong>{target.flag} {target.nativeName}</strong></span>
-    </div>
   );
 }
 

@@ -82,8 +82,8 @@ export function VocabularyLibrary() {
     <div className="vocabulary-workspace">
       <div className="vocabulary-main">
         <div aria-label={t("vocabularyWorkspaceTitle")} className="vocabulary-tabs" role="tablist">
-          <button aria-controls="vocabulary-words-panel" aria-selected={activeTab === "words"} className="vocabulary-tab" onClick={() => setActiveTab("words")} role="tab" type="button">{t("vocabularyTabWords")}</button>
-          <button aria-controls="vocabulary-review-panel" aria-selected={activeTab === "review"} className="vocabulary-tab" onClick={() => setActiveTab("review")} role="tab" type="button">{t("vocabularyTabReview")}</button>
+          <button aria-selected={activeTab === "words"} className="vocabulary-tab" id="vocabulary-words-tab" onClick={() => setActiveTab("words")} role="tab" type="button">{t("vocabularyTabWords")}</button>
+          <button aria-selected={activeTab === "review"} className="vocabulary-tab" id="vocabulary-review-tab" onClick={() => setActiveTab("review")} role="tab" type="button">{t("vocabularyTabReview")}</button>
         </div>
 
         {activeTab === "words" ? (
