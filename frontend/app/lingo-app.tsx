@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLanguage } from "@/app/language-provider";
 import { getLanguage, languages, type LanguageCode } from "@/lib/languages";
 import type { TranslationKey } from "@/i18n/translations";
@@ -253,37 +253,318 @@ function LanguageContextCard() {
   );
 }
 
+type ReadingDocumentPage = {
+  number: number;
+  text: string;
+  paragraphs?: { text: string; style: string; runs: { text: string; bold: boolean | null; italic: boolean | null }[] }[];
+};
+type ImportedReadingDocument = { title: string; kind: "pdf" | "docx" | "text" | "webpage"; pages: ReadingDocumentPage[]; text_available?: boolean };
+type ReadingSource = "paste" | "file" | "url";
+
+const readingApiUrl = (process.env.NEXT_PUBLIC_LINGO_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+const passageMinimumWords = 50;
+const passageMaximumWords = 250;
+
+function countWords(text: string) {
+  return text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+}
+
 function ReadingPage() {
-  const { t } = useLanguage();
-  const sources = [
-    { title: "readingPasteTitle", detail: "readingPasteDetail", icon: "⌨", formats: null },
-    { title: "readingFileTitle", detail: "readingFileDetail", icon: "▤", formats: "PDF · DOCX · TXT · MD" },
-    { title: "readingWebTitle", detail: "readingWebDetail", icon: "↗", formats: null },
-  ] as const;
+  const { preferences, t } = useLanguage();
+  const [source, setSource] = useState<ReadingSource>("paste");
+  const [pastedText, setPastedText] = useState("");
+  const [webpageUrl, setWebpageUrl] = useState("");
+  const [readingDocument, setReadingDocument] = useState<ImportedReadingDocument | null>(null);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [passageDraft, setPassageDraft] = useState("");
+  const [selectedText, setSelectedText] = useState("");
+  const [isImporting, setIsImporting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [errorKey, setErrorKey] = useState<TranslationKey | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+
+  useEffect(() => () => {
+    if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
+  }, [pdfPreviewUrl]);
+
+  const page = readingDocument?.pages[currentPage - 1];
+  const wordCount = countWords(passageDraft);
+  const passageIsValid = wordCount >= passageMinimumWords && wordCount <= passageMaximumWords;
+
+  async function importContent(path: string, options: RequestInit, uploadedFile?: File) {
+    setIsImporting(true);
+    setUploadProgress(uploadedFile ? 0 : null);
+    setErrorKey(null);
+    setSessionReady(false);
+    try {
+      const response = uploadedFile
+        ? await new Promise<Response>((resolve, reject) => {
+          const request = new XMLHttpRequest();
+          request.open("POST", `${readingApiUrl}${path}`);
+          request.upload.addEventListener("progress", (event) => {
+            if (event.lengthComputable) setUploadProgress(Math.round((event.loaded / event.total) * 100));
+          });
+          request.addEventListener("load", () => resolve(new Response(request.responseText, { status: request.status })));
+          request.addEventListener("error", () => reject(new Error("Upload failed")));
+          request.send(options.body as FormData);
+        })
+        : await fetch(`${readingApiUrl}${path}`, options);
+      const result = await response.json() as ImportedReadingDocument | { detail?: string };
+      if (!response.ok) {
+        const code = "detail" in result ? result.detail : undefined;
+        const errorKeys: Record<string, TranslationKey> = {
+          unsupported_type: "readingErrorUnsupported",
+          file_too_large: "readingErrorLarge",
+          text_too_large: "readingErrorLarge",
+          webpage_too_large: "readingErrorLarge",
+          document_too_large: "readingErrorLarge",
+          invalid_document: "readingErrorInvalid",
+          empty_document: "readingErrorEmpty",
+          too_many_pages: "readingErrorPages",
+          unsafe_url: "readingErrorUrl",
+          redirect_not_allowed: "readingErrorUrl",
+          unsupported_webpage: "readingErrorWebpage",
+        };
+        setErrorKey((code && errorKeys[code]) || "readingErrorUnavailable");
+        return;
+      }
+      const document = result as ImportedReadingDocument;
+      setReadingDocument(document);
+      setCurrentPage(1);
+      setPassageDraft("");
+      setSelectedText("");
+      setPdfPreviewUrl(uploadedFile && document.kind === "pdf" ? URL.createObjectURL(uploadedFile) : null);
+    } catch {
+      setErrorKey("readingErrorUnavailable");
+    } finally {
+      setIsImporting(false);
+      setUploadProgress(null);
+    }
+  }
+
+  function importPastedText() {
+    void importContent("/reading/import/text", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: pastedText }),
+    });
+  }
+
+  function importFile(file?: File) {
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      setErrorKey("readingErrorLarge");
+      return;
+    }
+    const body = new FormData();
+    body.append("file", file);
+    void importContent("/reading/import/file", { method: "POST", body }, file);
+  }
+
+  function importWebpage() {
+    void importContent("/reading/import/url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: webpageUrl }),
+    });
+  }
+
+  function captureSelection() {
+    const selection = window.getSelection()?.toString().trim();
+    if (selection) {
+      setSelectedText(selection);
+      setPassageDraft(selection);
+      setSessionReady(false);
+    }
+  }
+
+  function chooseNewSource(nextSource: ReadingSource) {
+    setSource(nextSource);
+    setErrorKey(null);
+  }
+
+  function clearDocument() {
+    setReadingDocument(null);
+    setPdfPreviewUrl(null);
+    setPassageDraft("");
+    setSelectedText("");
+    setErrorKey(null);
+    setSessionReady(false);
+  }
+
   return (
     <>
       <PageHeading description="moduleReadingIntro" section="reading" />
       <LanguageContextCard />
-      <section aria-labelledby="reading-sources-heading" className="module-panel">
+      <section aria-labelledby="reading-sources-heading" className="reading-workflow">
         <div className="section-heading">
           <div>
             <h2 id="reading-sources-heading">{t("chooseReadingSource")}</h2>
             <p>{t("readingNext")}</p>
           </div>
-          <span className="status-badge"><span />{t("plannedFeature")}</span>
+          <span className="status-badge"><span />{t("readingReadyLabel")}</span>
         </div>
-        <div className="source-grid">
-          {sources.map(({ title, detail, icon, formats }) => (
-            <article className="source-card" key={title}>
-              <span aria-hidden="true" className="shortcut-icon">{icon}</span>
-              <h3>{t(title as TranslationKey)}</h3>
-              <p>{t(detail as TranslationKey)}</p>
-              {formats ? <span className="format-list">{formats}</span> : null}
-            </article>
-          ))}
+
+        <div aria-label={t("chooseReadingSource")} className="reading-source-tabs" role="tablist">
+          {(["paste", "file", "url"] as const).map((item) => {
+            const labels: Record<ReadingSource, TranslationKey> = {
+              paste: "readingPasteTitle",
+              file: "readingFileTitle",
+              url: "readingWebTitle",
+            };
+            return (
+              <button
+                aria-selected={source === item}
+                className={`reading-source-tab${source === item ? " active" : ""}`}
+                key={item}
+                disabled={isImporting}
+                onClick={() => chooseNewSource(item)}
+                role="tab"
+                type="button"
+              >
+                {t(labels[item])}
+              </button>
+            );
+          })}
         </div>
-        <p className="module-notice"><span aria-hidden="true">✧</span>{t("moduleNotConnected")}</p>
+
+        <div className="reading-import-panel">
+          {source === "paste" ? (
+            <div className="reading-import-content">
+              <label htmlFor="reading-paste">{t("readingPasteTitle")}</label>
+              <p>{t("readingPasteDetail")}</p>
+              <textarea
+                id="reading-paste"
+                lang={preferences.target}
+                maxLength={200_000}
+                onChange={(event) => setPastedText(event.target.value)}
+                placeholder={t("readingPastePlaceholder")}
+                value={pastedText}
+              />
+              <button className="primary-button" disabled={isImporting || !pastedText.trim()} onClick={importPastedText} type="button">
+                {isImporting ? t("readingImporting") : t("readingImportText")}
+              </button>
+            </div>
+          ) : null}
+          {source === "file" ? (
+            <div className="reading-import-content">
+              <label htmlFor="reading-file">{t("readingFileTitle")}</label>
+              <p>{t("readingFileDetail")}</p>
+              <input accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown" disabled={isImporting} id="reading-file" onChange={(event) => importFile(event.target.files?.[0])} type="file" />
+              <p className="reading-hint">{t("readingFileLimit")}</p>
+            </div>
+          ) : null}
+          {source === "url" ? (
+            <div className="reading-import-content">
+              <label htmlFor="reading-url">{t("readingUrlLabel")}</label>
+              <p>{t("readingWebDetail")}</p>
+              <div className="reading-url-row">
+                <input autoComplete="url" id="reading-url" onChange={(event) => setWebpageUrl(event.target.value)} placeholder={t("readingUrlPlaceholder")} type="url" value={webpageUrl} />
+                <button className="primary-button" disabled={isImporting || !webpageUrl.trim()} onClick={importWebpage} type="button">
+                  {isImporting ? t("readingImporting") : t("readingFetchPage")}
+                </button>
+              </div>
+              <p className="reading-hint">{t("readingUrlSafety")}</p>
+            </div>
+          ) : null}
+          {uploadProgress !== null ? (
+            <div aria-live="polite" className="reading-upload-progress">
+              <progress aria-label={t("readingImporting")} max={100} value={uploadProgress} />
+              <span>{t("readingUploadProgress").replace("{percent}", String(uploadProgress))}</span>
+            </div>
+          ) : null}
+          {isImporting ? <p aria-live="polite" className="reading-loading">{t("readingImporting")}</p> : null}
+          {errorKey ? <p aria-live="polite" className="reading-error" role="alert">{t(errorKey)}</p> : null}
+        </div>
       </section>
+
+      {readingDocument ? (
+        <section aria-labelledby="reading-preview-heading" className="reading-preview-panel">
+          <div className="reading-preview-heading">
+            <div>
+              <p className="eyebrow">{t("readingDocumentPreview")}</p>
+              <h2 id="reading-preview-heading">{readingDocument.title}</h2>
+            </div>
+            <button className="secondary-button" onClick={clearDocument} type="button">{t("readingChooseNew")}</button>
+          </div>
+          {readingDocument.kind === "pdf" && pdfPreviewUrl ? (
+            <div className="pdf-preview-wrap">
+              <iframe className="pdf-preview" src={`${pdfPreviewUrl}#page=${currentPage}`} title={`${readingDocument.title} PDF preview`} />
+              <p className="reading-hint">{t("readingPdfPreviewHint")}</p>
+            </div>
+          ) : null}
+          <div className="reading-page-controls">
+            <button aria-label={t("readingPreviousPage")} className="secondary-button" disabled={currentPage <= 1} onClick={() => setCurrentPage((pageNumber) => Math.max(1, pageNumber - 1))} type="button">← {t("readingPreviousPage")}</button>
+            <label htmlFor="reading-page-number">{t("readingPageLabel")}</label>
+            <input id="reading-page-number" max={readingDocument.pages.length} min={1} onChange={(event) => {
+              const nextPage = Number(event.target.value);
+              if (Number.isInteger(nextPage) && nextPage >= 1 && nextPage <= readingDocument.pages.length) setCurrentPage(nextPage);
+            }} type="number" value={currentPage} />
+            <span>{t("readingPageOf").replace("{total}", String(readingDocument.pages.length))}</span>
+            <button aria-label={t("readingNextPage")} className="secondary-button" disabled={currentPage >= readingDocument.pages.length} onClick={() => setCurrentPage((pageNumber) => Math.min(readingDocument.pages.length, pageNumber + 1))} type="button">{t("readingNextPage")} →</button>
+          </div>
+          <div className="reading-document-text" lang={preferences.target} onMouseUp={captureSelection} onTouchEnd={captureSelection}>
+            <p className="reading-selection-help">{t("readingSelectHint")}</p>
+            {page?.paragraphs?.length ? (
+              <div className="reading-docx-text">
+                {page.paragraphs.map((paragraph, index) => (
+                  <p className={/^heading\s/i.test(paragraph.style) ? "reading-docx-heading" : undefined} key={`${paragraph.style}-${index}`}>
+                    {paragraph.runs.length ? paragraph.runs.map((run, runIndex) => (
+                      <span key={runIndex} style={{ fontWeight: run.bold ? 650 : undefined, fontStyle: run.italic ? "italic" : undefined }}>{run.text}</span>
+                    )) : paragraph.text}
+                  </p>
+                ))}
+              </div>
+            ) : page?.text ? <p className="reading-page-text">{page.text}</p> : <p className="reading-empty-page">{t("readingNoExtractedText")}</p>}
+          </div>
+
+          <div className="reading-passage-editor">
+            <div className="reading-passage-heading">
+              <div>
+                <h3>{t("readingSelectPassage")}</h3>
+                <p>{t("readingSelectionDetail")}</p>
+              </div>
+              <span className={`word-count${passageIsValid ? " valid" : ""}`}>{t("readingWordCount").replace("{count}", String(wordCount))}</span>
+            </div>
+            <textarea
+              aria-label={t("readingManualText")}
+              lang={preferences.target}
+              onChange={(event) => {
+                setPassageDraft(event.target.value);
+                setSessionReady(false);
+              }}
+              placeholder={t("readingManualText")}
+              value={passageDraft}
+            />
+            {selectedText ? <p className="reading-hint">{t("readingTextSelected")}</p> : null}
+            <div aria-live="polite" className="reading-passage-status">
+              {wordCount < passageMinimumWords ? t("readingPassageTooShort") : null}
+              {wordCount > passageMaximumWords ? t("readingPassageTooLong") : null}
+              {passageIsValid ? t("readingPassageReady") : null}
+            </div>
+            <button className="primary-button" disabled={!passageIsValid} onClick={() => setSessionReady(true)} type="button">{t("readingStartSession")}</button>
+          </div>
+        </section>
+      ) : null}
+
+      {sessionReady && passageIsValid ? (
+        <section aria-labelledby="reading-session-heading" className="reading-session-panel">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">{t("readingSessionReady")}</p>
+              <h2 id="reading-session-heading">{readingDocument?.title}</h2>
+            </div>
+          </div>
+          <div className="reading-session-languages">
+            <span>{t("originalLanguage")} <strong>{getLanguage(preferences.original).nativeName}</strong></span>
+            <span aria-hidden="true">→</span>
+            <span>{t("targetLanguage")} <strong>{getLanguage(preferences.target).nativeName}</strong></span>
+          </div>
+          <p className="reading-session-passage" lang={preferences.target}>{passageDraft}</p>
+          <p className="reading-hint">{t("readingPreparationOnly")}</p>
+        </section>
+      ) : null}
     </>
   );
 }
