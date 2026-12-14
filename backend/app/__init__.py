@@ -1,0 +1,1 @@
+"""Lingo API application package."""

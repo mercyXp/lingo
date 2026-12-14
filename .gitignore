@@ -1,0 +1,21 @@
+# Node / Next.js
+node_modules/
+.next/
+out/
+frontend/next-env.d.ts
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
+
+# Test and tool artifacts
+.pytest_cache/
+.coverage
+coverage/
