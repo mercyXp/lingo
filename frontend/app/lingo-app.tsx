@@ -238,12 +238,23 @@ function SettingsPage() {
 
 function PageHeading({ section, description }: { section: Exclude<Section, "dashboard" | "settings">; description: TranslationKey }) {
   const { t } = useLanguage();
+  const icons: Record<Exclude<Section, "dashboard" | "settings">, string> = {
+    reading: "▤",
+    writing: "✎",
+    speaking: "◖",
+    vocabulary: "▧",
+    progress: "↗",
+  };
   return (
-    <div className="module-page-heading">
-      <p className="eyebrow">{t("homeEyebrow")}</p>
-      <h1 className="page-title">{t(section)}</h1>
-      <p className="page-subtitle">{t(description)}</p>
-    </div>
+    <section aria-labelledby={`${section}-page-title`} className={`module-hero module-hero-${section}`}>
+      <span aria-hidden="true" className="module-hero-icon">{icons[section]}</span>
+      <div className="module-hero-copy">
+        <p className="eyebrow">{t("homeEyebrow")}</p>
+        <h1 className="page-title" id={`${section}-page-title`}>{t(section)}</h1>
+        <p className="page-subtitle">{t(description)}</p>
+      </div>
+      <span aria-hidden="true" className="module-hero-decoration">{icons[section]}</span>
+    </section>
   );
 }
 
@@ -604,11 +615,29 @@ function ReadingPage() {
 
 function WritingPage() {
   const { t } = useLanguage();
+  const writingActivities = useLearningData().activities.filter((activity) => activity.kind === "writing");
+  const wordsWritten = writingActivities.reduce((total, activity) => total + activity.words, 0);
   return (
     <>
       <PageHeading description="moduleWritingIntro" section="writing" />
-      <LanguageContextCard />
-      <WritingPractice />
+      <div className="module-layout writing-page-layout">
+        <WritingPractice />
+        <aside aria-labelledby="writing-progress-heading" className="module-aside">
+          <section className="module-side-card writing-progress-card">
+            <h2 id="writing-progress-heading">{t("writingProgressTitle")}</h2>
+            <div className="writing-progress-stats">
+              <div><strong>{writingActivities.length}</strong><span>{t("writingSessionsRecorded")}</span></div>
+              <div><strong>{wordsWritten}</strong><span>{t("writingWordsRecorded")}</span></div>
+            </div>
+            <p className="module-side-note">{t("progressLocalNotice")}</p>
+          </section>
+          <section className="module-side-card module-tip-card">
+            <span aria-hidden="true" className="module-tip-icon">✦</span>
+            <h2>{t("writingTipTitle")}</h2>
+            <p>{t("writingTipDetail")}</p>
+          </section>
+        </aside>
+      </div>
     </>
   );
 }
@@ -618,30 +647,40 @@ function SpeakingPage() {
   return (
     <>
       <PageHeading description="moduleSpeakingIntro" section="speaking" />
-      <LanguageContextCard />
-      <SpeakingPractice />
+      <div className="module-layout speaking-page-layout">
+        <SpeakingPractice />
+        <aside aria-labelledby="speaking-tips-heading" className="module-aside">
+          <section className="module-side-card speaking-tips-card">
+            <h2 id="speaking-tips-heading"><span aria-hidden="true">✦</span>{t("speakingTipsTitle")}</h2>
+            <ul>
+              <li>{t("speakingTipClear")}</li>
+              <li>{t("speakingTipSentence")}</li>
+              <li>{t("speakingTipVocabulary")}</li>
+              <li>{t("speakingTipMistakes")}</li>
+            </ul>
+            <div aria-hidden="true" className="sound-wave"><i /><i /><i /><i /><i /><i /><i /></div>
+            <p className="module-side-note">{t("speakingDemonstration")}</p>
+          </section>
+        </aside>
+      </div>
     </>
   );
 }
 
 function VocabularyPage() {
-  const { t } = useLanguage();
   return (
     <>
       <PageHeading description="moduleVocabularyIntro" section="vocabulary" />
-      <LanguageContextCard />
       <VocabularyLibrary />
     </>
   );
 }
 
 function ProgressPage() {
-  const { t } = useLanguage();
   return (
     <>
       <PageHeading description="moduleProgressIntro" section="progress" />
       <ProgressOverview />
-      <p className="privacy-callout progress-scope-note">{t("progressScope")}</p>
     </>
   );
 }
@@ -672,11 +711,9 @@ function AppLink({ section, compact = false }: { section: Section; compact?: boo
 }
 
 export function LingoApp({ section: rawSection }: { section?: string }) {
-  const { preferences, t, isReady, hasCompletedSetup } = useLanguage();
+  const { preferences, setPreferences, t, isReady, hasCompletedSetup } = useLanguage();
   const validSections = navigation.map(({ id }) => id);
   const section = validSections.includes(rawSection as Section) ? rawSection as Section : "dashboard";
-  const original = getLanguage(preferences.original);
-  const target = getLanguage(preferences.target);
 
   return (
     <div className="app-shell">
@@ -701,10 +738,28 @@ export function LingoApp({ section: rawSection }: { section?: string }) {
             <Image alt="" className="brand-logo" height={1024} src="/lingo_logo.png" width={1536} />
           </Link>
           <span className="topbar-kicker">{t("tagline")}</span>
-          <div aria-label={`${t("originalLanguage")}: ${original.name}; ${t("targetLanguage")}: ${target.name}`} className="language-pills">
-            <span className="language-pill"><span className="pill-prefix">{t("originalLanguage")}:</span><strong>{original.flag} {original.nativeName}</strong></span>
+          <div className="topbar-language-controls">
+            <label className="topbar-language-field">
+              <span>{t("originalLanguage")}:</span>
+              <LanguageSelect
+                value={preferences.original}
+                label={t("originalLanguage")}
+                id="topbar-original-language"
+                exclude={preferences.target}
+                onChange={(original) => setPreferences({ ...preferences, original })}
+              />
+            </label>
             <span aria-hidden="true" className="pill-arrow">→</span>
-            <span className="language-pill"><span className="pill-prefix">{t("targetLanguage")}:</span><strong>{target.flag} {target.nativeName}</strong></span>
+            <label className="topbar-language-field">
+              <span>{t("targetLanguage")}:</span>
+              <LanguageSelect
+                value={preferences.target}
+                label={t("targetLanguage")}
+                id="topbar-target-language"
+                exclude={preferences.original}
+                onChange={(target) => setPreferences({ ...preferences, target })}
+              />
+            </label>
           </div>
         </header>
 

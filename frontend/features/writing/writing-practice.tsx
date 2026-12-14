@@ -41,37 +41,46 @@ export function WritingPractice() {
   const [draft, setDraft] = useState("");
   const [showReflection, setShowReflection] = useState(false);
   const [recorded, setRecorded] = useState(false);
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
   const wordCount = draft.trim() ? draft.trim().split(/\s+/u).length : 0;
 
   function completePractice() {
     if (recorded || !draft.trim()) return;
-    recordLearningActivity("writing", wordCount);
-    setRecorded(true);
+    const saved = recordLearningActivity("writing", wordCount);
+    setRecorded(saved);
+    setStorageUnavailable(!saved);
   }
 
   return (
     <section aria-labelledby="writing-practice-heading" className="module-panel writing-practice">
       <div className="section-heading">
         <div>
-          <h2 id="writing-practice-heading">{t("writingWorkflowTitle")}</h2>
+          <h2 id="writing-practice-heading">{t("writingPracticeTitle")}</h2>
           <p>{t("writingWorkflowDetail")}</p>
         </div>
         <span className="status-badge"><span />{t("phaseLabel")}</span>
       </div>
 
-      <label className="practice-field-label" htmlFor="writing-topic">{t("writingTopicLabel")}</label>
-      <select className="practice-select" id="writing-topic" onChange={(event) => setTopic(event.target.value as WritingTopic)} value={topic}>
-        <option value="daily">{t("practiceTopicDaily")}</option>
-        <option value="place">{t("practiceTopicPlace")}</option>
-        <option value="memory">{t("practiceTopicMemory")}</option>
-      </select>
+      <div className="writing-topic-row">
+        <div>
+          <label className="practice-field-label" htmlFor="writing-topic">{t("writingTopicLabel")}</label>
+          <select className="practice-select" id="writing-topic" onChange={(event) => setTopic(event.target.value as WritingTopic)} value={topic}>
+            <option value="daily">{t("practiceTopicDaily")}</option>
+            <option value="place">{t("practiceTopicPlace")}</option>
+            <option value="memory">{t("practiceTopicMemory")}</option>
+          </select>
+        </div>
+        <span className="writing-step-number" aria-hidden="true">1</span>
+      </div>
 
       <div className="writing-prompt">
-        <span>{t("writingPromptLabel")}</span>
+        <span><span aria-hidden="true">✦</span> {t("writingPromptLabel")}</span>
         <p lang={preferences.target}>{prompts[preferences.target][topic]}</p>
       </div>
 
-      <label className="practice-field-label" htmlFor="writing-draft">{t("writingDraftLabel")}</label>
+      <label className="practice-field-label writing-draft-label" htmlFor="writing-draft">
+        <span className="writing-step-number" aria-hidden="true">2</span>{t("writingDraftLabel")}
+      </label>
       <textarea
         className="practice-textarea"
         id="writing-draft"
@@ -81,6 +90,7 @@ export function WritingPractice() {
           setDraft(event.target.value);
           setShowReflection(false);
           setRecorded(false);
+          setStorageUnavailable(false);
         }}
         placeholder={t("writingDraftPlaceholder")}
         value={draft}
@@ -94,7 +104,7 @@ export function WritingPractice() {
 
       {showReflection ? (
         <div aria-live="polite" className="writing-reflection">
-          <h3>{t("writingReflectionTitle")}</h3>
+          <h3><span className="writing-step-number" aria-hidden="true">3</span>{t("writingReflectionTitle")}</h3>
           <ul>
             <li>{t("writingReflectionSpelling")}</li>
             <li>{t("writingReflectionGrammar")}</li>
@@ -104,6 +114,7 @@ export function WritingPractice() {
           <button className="secondary-button" disabled={recorded} onClick={completePractice} type="button">
             {recorded ? t("writingPracticeRecorded") : t("writingCompletePractice")}
           </button>
+          {storageUnavailable ? <p aria-live="polite" className="privacy-callout" role="status">{t("learningStorageUnavailable")}</p> : null}
         </div>
       ) : null}
     </section>

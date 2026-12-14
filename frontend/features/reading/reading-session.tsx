@@ -67,6 +67,7 @@ export function ReadingSession({
   const [interimTranscript, setInterimTranscript] = useState("");
   const [sentenceIndex, setSentenceIndex] = useState(0);
   const [errorKey, setErrorKey] = useState<TranslationKey | null>(null);
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const transcriptRef = useRef("");
   const sentenceTranscriptRef = useRef("");
@@ -287,8 +288,9 @@ export function ReadingSession({
   useEffect(() => {
     if (!isComplete || completionRecordedRef.current) return;
     completionRecordedRef.current = true;
-    recordLearningActivity("reading", tokenizeReadingWords(passage).length);
-    addReviewWords(needsReview.map(({ word }) => word), target, original);
+    const activitySaved = recordLearningActivity("reading", tokenizeReadingWords(passage).length);
+    const reviewWordsSaved = addReviewWords(needsReview.map(({ word }) => word), target, original);
+    setStorageUnavailable(!activitySaved || !reviewWordsSaved);
   }, [isComplete, needsReview, passage, target, original]);
 
   let cursor = 0;
@@ -366,6 +368,7 @@ export function ReadingSession({
 
       {recognitionSupported === false ? <p className="reading-error" role="alert">{t("readingRecognitionUnsupported")}</p> : null}
       {errorKey ? <p aria-live="polite" className="reading-error" role="alert">{t(errorKey)}</p> : null}
+      {isComplete && storageUnavailable ? <p aria-live="polite" className="module-notice" role="status">{t("learningStorageUnavailable")}</p> : null}
       {status === "sentence-feedback" ? <p className="reading-hint">{t("readingSentenceLabel").replace("{current}", String(sentenceIndex + 1)).replace("{total}", String(sentences.length))}. {t("readingSentenceFeedback")}</p> : null}
 
       <p className="reading-session-passage reading-highlighted-passage" lang={target}>

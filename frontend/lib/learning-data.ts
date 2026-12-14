@@ -74,14 +74,14 @@ export function getLearningData(): LearningData {
   }
 }
 
-function saveLearningData(data: LearningData) {
-  if (typeof window === "undefined") return;
+function saveLearningData(data: LearningData): boolean {
+  if (typeof window === "undefined") return false;
   try {
-    if (writeLearningData(window.localStorage, data)) {
-      window.dispatchEvent(new Event(LEARNING_DATA_EVENT));
-    }
+    if (!writeLearningData(window.localStorage, data)) return false;
+    window.dispatchEvent(new Event(LEARNING_DATA_EVENT));
+    return true;
   } catch {
-    // Keep the learning interaction usable for the current page if storage is unavailable.
+    return false;
   }
 }
 
@@ -91,10 +91,10 @@ function createId() {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function recordLearningActivity(kind: LearningActivity["kind"], words = 0) {
+export function recordLearningActivity(kind: LearningActivity["kind"], words = 0): boolean {
   const data = getLearningData();
   data.activities.push({ id: createId(), kind, occurredAt: Date.now(), words: Math.max(0, words) });
-  saveLearningData(data);
+  return saveLearningData(data);
 }
 
 export function addVocabularyWord(input: {
@@ -104,12 +104,12 @@ export function addVocabularyWord(input: {
   example?: string;
   target: LanguageCode;
   original: LanguageCode;
-}) {
+}): "saved" | "duplicate" | "storage-unavailable" | "invalid" {
   const word = input.word.trim();
-  if (!word) return false;
+  if (!word) return "invalid";
   const data = getLearningData();
   if (data.words.some((item) => item.target === input.target && item.word.toLocaleLowerCase() === word.toLocaleLowerCase())) {
-    return false;
+    return "duplicate";
   }
   const now = Date.now();
   data.words.push({
@@ -125,43 +125,46 @@ export function addVocabularyWord(input: {
     intervalDays: 0,
     reviewCount: 0,
   });
-  saveLearningData(data);
-  return true;
+  return saveLearningData(data) ? "saved" : "storage-unavailable";
 }
 
-export function addReviewWords(words: string[], target: LanguageCode, original: LanguageCode) {
+export function addReviewWords(words: string[], target: LanguageCode, original: LanguageCode): boolean {
   const data = getLearningData();
   const knownWords = new Set(data.words
     .filter((item) => item.target === target)
     .map((item) => item.word.toLocaleLowerCase()));
   const now = Date.now();
+  let added = false;
   for (const rawWord of words) {
     const word = rawWord.trim();
     const normalized = word.toLocaleLowerCase();
     if (!word || knownWords.has(normalized)) continue;
     knownWords.add(normalized);
+    added = true;
     data.words.push({
       id: createId(), word, translation: "", definition: "", example: "", target, original,
       createdAt: now, dueAt: now, intervalDays: 0, reviewCount: 0,
     });
   }
   if (data.words.length > 1000) data.words = data.words.slice(-1000);
-  saveLearningData(data);
+  return added ? saveLearningData(data) : true;
 }
 
-export function updateVocabularyWord(id: string, changes: Pick<VocabularyWord, "translation" | "definition" | "example">) {
+export function updateVocabularyWord(id: string, changes: Pick<VocabularyWord, "translation" | "definition" | "example">): boolean {
   const data = getLearningData();
+  if (!data.words.some((word) => word.id === id)) return false;
   data.words = data.words.map((word) => word.id === id ? { ...word, ...changes } : word);
-  saveLearningData(data);
+  return saveLearningData(data);
 }
 
-export function reviewVocabularyWord(id: string, remembered: boolean) {
+export function reviewVocabularyWord(id: string, remembered: boolean): boolean {
   const data = getLearningData();
+  if (!data.words.some((word) => word.id === id)) return false;
   data.words = data.words.map((word) => {
     if (word.id !== id) return word;
     return scheduleVocabularyReview(word, remembered);
   });
-  saveLearningData(data);
+  return saveLearningData(data);
 }
 
 export function scheduleVocabularyReview(word: VocabularyWord, remembered: boolean, now = Date.now()): VocabularyWord {

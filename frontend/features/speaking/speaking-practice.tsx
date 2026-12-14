@@ -41,6 +41,7 @@ export function SpeakingPractice() {
   const [topic, setTopic] = useState<SpeakingTopic>("daily");
   const [level, setLevel] = useState<SpeakingLevel>("beginner");
   const [recorded, setRecorded] = useState(false);
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [speechUnavailable, setSpeechUnavailable] = useState(false);
   const prompt = prompts[preferences.target][topic];
 
@@ -85,6 +86,12 @@ export function SpeakingPractice() {
         </div>
       </div>
 
+      <div aria-hidden="true" className="speaking-visual">
+        <div className="speaking-mic-orbit"><span>◖</span></div>
+        <div className="speaking-visual-wave"><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
+      </div>
+      <h3 className="speaking-start-heading">{t("speakingPracticeHeading")}</h3>
+
       <div className="speaking-prompt-card">
         <span className="speaking-prompt-kicker">{t("speakingPromptTitle")}</span>
         <p lang={preferences.target}>{prompt}</p>
@@ -101,13 +108,15 @@ export function SpeakingPractice() {
         className="primary-button"
         disabled={recorded}
         onClick={() => {
-          recordLearningActivity("speaking");
-          setRecorded(true);
+          const saved = recordLearningActivity("speaking");
+          setRecorded(saved);
+          setStorageUnavailable(!saved);
         }}
         type="button"
       >
         {recorded ? t("speakingPracticeRecorded") : t("speakingPracticeComplete")}
       </button>
+      {storageUnavailable ? <p aria-live="polite" className="privacy-callout" role="status">{t("learningStorageUnavailable")}</p> : null}
     </section>
   );
 }

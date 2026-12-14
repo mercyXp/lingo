@@ -41,15 +41,28 @@ test("reads malformed browser data as an empty learning record", () => {
 
 test("records completed activity and deduplicates saved and review words", () => {
   const storage = setBrowserStorage();
-  learningData.recordLearningActivity("reading", 84);
-  assert.equal(learningData.addVocabularyWord({ word: "Привет", target: "ru", original: "en" }), true);
-  assert.equal(learningData.addVocabularyWord({ word: "привет", target: "ru", original: "en" }), false);
+  assert.equal(learningData.recordLearningActivity("reading", 84), true);
+  assert.equal(learningData.addVocabularyWord({ word: "Привет", target: "ru", original: "en" }), "saved");
+  assert.equal(learningData.addVocabularyWord({ word: "привет", target: "ru", original: "en" }), "duplicate");
   learningData.addReviewWords([" привет ", "мир", "мир"], "ru", "en");
 
   const saved = learningData.readLearningData(storage);
   assert.equal(saved.activities.length, 1);
   assert.equal(saved.activities[0].words, 84);
   assert.deepEqual(saved.words.map((word) => word.word), ["Привет", "мир"]);
+});
+
+test("reports when browser storage cannot persist learning data", () => {
+  const storage = setBrowserStorage();
+  assert.equal(learningData.addVocabularyWord({ word: "Привет", target: "ru", original: "en" }), "saved");
+  const savedWordId = learningData.readLearningData(storage).words[0].id;
+  storage.setItem = () => { throw new Error("storage quota exceeded"); };
+
+  assert.equal(learningData.recordLearningActivity("writing", 12), false);
+  assert.equal(learningData.addVocabularyWord({ word: "Мир", target: "ru", original: "en" }), "storage-unavailable");
+  assert.equal(learningData.addReviewWords(["друг"], "ru", "en"), false);
+  assert.equal(learningData.updateVocabularyWord(savedWordId, { translation: "hello", definition: "greeting", example: "Привет!" }), false);
+  assert.equal(learningData.reviewVocabularyWord(savedWordId, true), false);
 });
 
 test("spaces remembered cards and makes forgotten cards due again soon", () => {
