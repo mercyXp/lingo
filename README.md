@@ -1,6 +1,6 @@
 # Lingo
 
-Lingo is a multilingual language-learning platform focused on learning from a learner's own reading material. The current increment adds a working document-to-reading-preparation workflow; speech, AI feedback, and learner-data storage are not yet connected.
+Lingo is a multilingual language-learning platform focused on learning from a learner's own reading material. The current increment adds a browser-based reading practice session with consent-based speech recognition and estimated word matching; AI feedback and learner-data storage are not yet connected.
 
 ## Architecture
 
@@ -12,7 +12,7 @@ Lingo is a multilingual language-learning platform focused on learning from a le
 
 - Node.js 20.9 or newer and npm.
 - Python 3.11 or newer for the API.
-- No external AI, speech, translation, or database credentials are required for the current reading workflow.
+- No external AI, speech, translation, or database credentials are required for the current reading workflow. Reading speech recognition and pronunciation playback use optional browser-provided APIs.
 
 The current environment was inspected before implementation: Node `v26.14.0`, npm `11.6.1`, and Python `3.15.2` are available. Python 3.15 is newer than the project's minimum and should be rechecked when native database/OCR dependencies are introduced.
 
@@ -40,6 +40,16 @@ python -m uvicorn app.main:app --reload --port 8000
 
 The API exposes `GET /health` and `POST /reading/import/{text,file,url}`. Start it before using the Reading import tools. Set `NEXT_PUBLIC_LINGO_API_URL` in the frontend environment if the API is not at `http://localhost:8000`; set `LINGO_FRONTEND_ORIGINS` in the backend environment to a comma-separated list of allowed frontend origins when deploying.
 
+Browser speech recognition varies by browser, operating system, and target language; some browsers may send audio to their speech provider for processing. Microphone access requires explicit consent and a secure context (`https` or `localhost`). Recognition output is only used for approximate text matching and is not a pronunciation score.
+
+Frontend checks (from `frontend/`):
+
+```powershell
+npm run lint
+npm test
+npm run build
+```
+
 Backend tests (from the repository root):
 
 ```powershell
@@ -53,15 +63,15 @@ python -m unittest discover -s tests -v
 1. **Foundation (complete):** application shell and routing, UI language dictionaries, original/target language setup, responsive styles, API health endpoint.
 2. **Core UI (complete):** dashboard, module overviews, responsive layouts, and honest empty states in the selected original language.
 3. **Reading workflow (current, partial):** bounded text/file/public-webpage intake, PDF embed and extracted text navigation, readable DOCX text preview, manual/text selection, and 50–250-word session preparation.
-4. **Reading assistance:** configurable speech/AI adapters, recording consent, transcription/alignment, feedback, vocabulary, and passage-based comprehension.
+4. **Reading assistance (current, partial):** browser speech recognition, consent, countdown, estimated word matching, sentence/passage modes, and browser text-to-speech for review words. AI feedback, translated flashcards, and passage-based comprehension remain future work.
 5. **Other learning modules:** writing assessment, speaking practice, vocabulary revision, and persisted progress.
 6. **Hardening:** database migrations, privacy/security review, accessibility/responsive testing, and end-to-end coverage.
 
 ## Current implementation status
 
-- **Implemented:** responsive multilingual application shell, all module overviews, local language preferences, five interface dictionaries, reading text/file/URL import, in-memory PDF/DOCX/TXT/Markdown extraction, embedded PDF preview, page navigation, selectable extracted text, manual passage entry, and 50–250-word session preparation.
+- **Implemented:** responsive multilingual application shell, all module overviews, local language preferences, five interface dictionaries, reading text/file/URL import, in-memory PDF/DOCX/TXT/Markdown extraction, embedded PDF preview, page navigation, selectable extracted text, manual passage entry, 50–250-word session preparation, consent-based browser speech recognition with a 3–2–1–GO countdown, estimated transcript alignment/highlighting, sentence and whole-passage modes, and optional browser text-to-speech for review words.
 - **Partially implemented:** DOCX preview preserves paragraph order and basic paragraph/bold/italic formatting, but not exact Word pagination/layout; webpage extraction supports only public HTTP/HTTPS pages and blocks redirects; PDF text selection uses extracted text alongside the embedded original PDF. Scanned PDFs remain previewable but require manual text entry because OCR is not integrated.
-- **Not implemented:** OCR for scanned PDFs, authentication, durable learner/document storage, reading audio capture, speech recognition, AI feedback, vocabulary saving, comprehension quizzes, writing/speaking integrations, and progress tracking.
+- **Not implemented:** OCR for scanned PDFs, authentication, durable learner/document storage, AI reading explanations, translated vocabulary cards, vocabulary saving, passage-based comprehension quizzes, writing/speaking integrations, and progress tracking. Browser speech recognition support and language quality depend on the user's browser/provider; unmatched words are not pronunciation errors.
 
 ## Dependencies and integration risks
 

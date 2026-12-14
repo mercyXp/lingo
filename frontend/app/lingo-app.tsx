@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/app/language-provider";
+import { ReadingSession } from "@/features/reading/reading-session";
 import { getLanguage, languages, type LanguageCode } from "@/lib/languages";
 import type { TranslationKey } from "@/i18n/translations";
 
@@ -549,21 +550,12 @@ function ReadingPage() {
       ) : null}
 
       {sessionReady && passageIsValid ? (
-        <section aria-labelledby="reading-session-heading" className="reading-session-panel">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">{t("readingSessionReady")}</p>
-              <h2 id="reading-session-heading">{readingDocument?.title}</h2>
-            </div>
-          </div>
-          <div className="reading-session-languages">
-            <span>{t("originalLanguage")} <strong>{getLanguage(preferences.original).nativeName}</strong></span>
-            <span aria-hidden="true">→</span>
-            <span>{t("targetLanguage")} <strong>{getLanguage(preferences.target).nativeName}</strong></span>
-          </div>
-          <p className="reading-session-passage" lang={preferences.target}>{passageDraft}</p>
-          <p className="reading-hint">{t("readingPreparationOnly")}</p>
-        </section>
+        <ReadingSession
+          original={preferences.original}
+          passage={passageDraft}
+          target={preferences.target}
+          title={readingDocument?.title ?? t("readingPasteTitle")}
+        />
       ) : null}
     </>
   );

@@ -1,9 +1,9 @@
 export const languages = [
-  { code: "en", name: "English", nativeName: "English", flag: "🇬🇧" },
-  { code: "ru", name: "Russian", nativeName: "Русский", flag: "🇷🇺" },
-  { code: "fr", name: "French", nativeName: "Français", flag: "🇫🇷" },
-  { code: "de", name: "German", nativeName: "Deutsch", flag: "🇩🇪" },
-  { code: "es", name: "Spanish", nativeName: "Español", flag: "🇪🇸" },
+  { code: "en", name: "English", nativeName: "English", flag: "🇬🇧", speechLocale: "en-US" },
+  { code: "ru", name: "Russian", nativeName: "Русский", flag: "🇷🇺", speechLocale: "ru-RU" },
+  { code: "fr", name: "French", nativeName: "Français", flag: "🇫🇷", speechLocale: "fr-FR" },
+  { code: "de", name: "German", nativeName: "Deutsch", flag: "🇩🇪", speechLocale: "de-DE" },
+  { code: "es", name: "Spanish", nativeName: "Español", flag: "🇪🇸", speechLocale: "es-ES" },
 ] as const;
 
 export type LanguageCode = (typeof languages)[number]["code"];
