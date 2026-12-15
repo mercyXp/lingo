@@ -1,12 +1,14 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Mic, Pause, Play, RotateCcw, Sparkles, Square, Volume2 } from "lucide-react";
 import { useLanguage } from "@/app/language-provider";
 import type { TranslationKey } from "@/i18n/translations";
 import { addReviewWords, recordLearningActivity } from "@/lib/learning-data";
 import { getLanguage, type LanguageCode } from "@/lib/languages";
 import { getPronunciationWordStatus, isPronunciationAssessmentResult, type PronunciationAssessmentResult } from "@/lib/pronunciation-assessment";
 import { alignReadingWords, splitReadingSentences, tokenizeReadingWords, type ReadingWordStatus } from "@/lib/reading-alignment";
+import { savePronunciationAttemptToCloud } from "@/lib/supabase/sync";
 
 type RecognitionAlternative = { transcript: string };
 type RecognitionResult = { isFinal: boolean; length: number; [index: number]: RecognitionAlternative };
@@ -203,6 +205,7 @@ export function ReadingSession({
         return;
       }
       setAssessment(payload);
+      void savePronunciationAttemptToCloud(target, passage, payload).catch(() => undefined);
     } catch {
       setAssessmentErrorKey("readingAssessmentUnavailable");
     } finally {
@@ -543,7 +546,7 @@ export function ReadingSession({
   useEffect(() => {
     if (!isComplete || !audioFinalized || assessmentPending || completionRecordedRef.current) return;
     completionRecordedRef.current = true;
-    const activitySaved = recordLearningActivity("reading", tokenizeReadingWords(passage).length);
+    const activitySaved = recordLearningActivity("reading", tokenizeReadingWords(passage).length, target);
     const reviewWordsSaved = addReviewWords(needsReview.map(({ word }) => word), target, original);
     setStorageUnavailable(!activitySaved || !reviewWordsSaved);
   }, [isComplete, audioFinalized, assessmentPending, needsReview, passage, target, original]);
@@ -612,17 +615,18 @@ export function ReadingSession({
       <div className="reading-session-controls">
         {status === "recording" ? (
           <>
-            {mode === "passage" ? <button className="secondary-button" onClick={pauseReading} type="button">{t("readingPauseRecording")}</button> : null}
-            <button className="stop-recording-button" onClick={finishReading} type="button">{t("readingFinishRecording")}</button>
+            {mode === "passage" ? <button className="secondary-button" onClick={pauseReading} type="button"><Pause aria-hidden="true" size={14} />{t("readingPauseRecording")}</button> : null}
+            <button className="stop-recording-button" onClick={finishReading} type="button"><Square aria-hidden="true" size={13} />{t("readingFinishRecording")}</button>
           </>
         ) : null}
         {countdown !== null ? <button className="secondary-button" onClick={() => setCountdown(null)} type="button">{t("readingCancelCountdown")}</button> : null}
         {status === "ready" || status === "error" ? (
           <button className="primary-button" disabled={!consent || mediaRecordingSupported === false || microphonePending} onClick={startCountdown} type="button">
+            <Mic aria-hidden="true" size={16} />
             {t("readingStartRecording")}
           </button>
         ) : null}
-        {status === "paused" ? <button className="primary-button" onClick={startCountdown} type="button">{t("readingResumeRecording")}</button> : null}
+        {status === "paused" ? <button className="primary-button" onClick={startCountdown} type="button"><Play aria-hidden="true" size={15} />{t("readingResumeRecording")}</button> : null}
         {status === "sentence-feedback" ? (
           <>
             <button className="secondary-button" onClick={retrySentence} type="button">{t("readingRetrySentence")}</button>
@@ -630,7 +634,7 @@ export function ReadingSession({
             <button className="secondary-button" onClick={finishReading} type="button">{t("readingFinishRecording")}</button>
           </>
         ) : null}
-        {isComplete ? <button className="primary-button" disabled={assessmentPending} onClick={restartSession} type="button">{t("readingRestartSession")}</button> : null}
+        {isComplete ? <button className="primary-button" disabled={assessmentPending} onClick={restartSession} type="button"><RotateCcw aria-hidden="true" size={15} />{t("readingRestartSession")}</button> : null}
       </div>
 
       {recognitionSupported === false ? <p className="reading-hint" role="status">{t("readingRecognitionUnsupported")}</p> : null}
@@ -733,7 +737,10 @@ export function ReadingSession({
             {needsReview.map(({ word, start }) => (
               <li key={`${start}-${word}`}>
                 <span lang={target}>{word}</span>
-                <button aria-label={`${t("readingSpeakWord")}: ${word}`} className="secondary-button" onClick={() => speakWord(word)} type="button">{t("readingSpeakWord")}</button>
+                <button aria-label={`${t("readingSpeakWord")}: ${word}`} className="secondary-button" onClick={() => speakWord(word)} type="button">
+                  <Volume2 aria-hidden="true" size={14} />
+                  {t("readingSpeakWord")}
+                </button>
               </li>
             ))}
           </ul>
@@ -741,8 +748,8 @@ export function ReadingSession({
       ) : null}
 
       {isComplete ? <p className="reading-session-complete">{t("readingSessionComplete")}</p> : null}
-      <p className="module-notice reading-ai-notice"><span aria-hidden="true">✧</span>{t("readingAiNotice")}</p>
-      <p className="module-notice reading-ai-notice"><span aria-hidden="true">✧</span>{t("readingComprehensionNotice")}</p>
+      <p className="module-notice reading-ai-notice"><Sparkles aria-hidden="true" size={15} /><span>{t("readingAiNotice")}</span></p>
+      <p className="module-notice reading-ai-notice"><Sparkles aria-hidden="true" size={15} /><span>{t("readingComprehensionNotice")}</span></p>
     </section>
   );
 }

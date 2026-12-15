@@ -4,8 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 import { languages, type LanguageCode } from "@/lib/languages";
 import { translate, type TranslationKey } from "@/i18n/translations";
+import { saveProfilePreferencesToCloud } from "@/lib/supabase/sync";
 
-type LanguagePreferences = {
+export type LanguagePreferences = {
   original: LanguageCode;
   target: LanguageCode;
 };
@@ -13,6 +14,7 @@ type LanguagePreferences = {
 type LanguageContextValue = {
   preferences: LanguagePreferences;
   setPreferences: (preferences: LanguagePreferences) => void;
+  applySyncedPreferences: (preferences: LanguagePreferences) => void;
   t: (key: TranslationKey) => string;
   isReady: boolean;
   hasCompletedSetup: boolean;
@@ -59,14 +61,27 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = preferences.original;
   }, [preferences.original]);
 
-  const setPreferences = useCallback((next: LanguagePreferences) => {
-    setPreferencesState(next);
+  const persistLocal = useCallback((next: LanguagePreferences, setupComplete: boolean) => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, setupComplete: hasCompletedSetup }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, setupComplete }));
     } catch {
       // Preferences remain available for this session if browser storage is unavailable.
     }
-  }, [hasCompletedSetup]);
+  }, []);
+
+  const setPreferences = useCallback((next: LanguagePreferences) => {
+    if (next.original === next.target) return;
+    setPreferencesState(next);
+    persistLocal(next, hasCompletedSetup);
+    void saveProfilePreferencesToCloud(next.original, next.target).catch(() => undefined);
+  }, [hasCompletedSetup, persistLocal]);
+
+  const applySyncedPreferences = useCallback((next: LanguagePreferences) => {
+    if (next.original === next.target) return;
+    setPreferencesState(next);
+    setHasCompletedSetup(true);
+    persistLocal(next, true);
+  }, [persistLocal]);
 
   const completeSetup = useCallback(() => {
     setHasCompletedSetup(true);
@@ -77,16 +92,18 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     } catch {
       // Setup can still continue for this session without persistent storage.
     }
+    void saveProfilePreferencesToCloud(preferences.original, preferences.target).catch(() => undefined);
   }, [preferences]);
 
   const value = useMemo<LanguageContextValue>(() => ({
     preferences,
     setPreferences,
+    applySyncedPreferences,
     t: (key) => translate(preferences.original, key),
     isReady,
     hasCompletedSetup,
     completeSetup,
-  }), [preferences, setPreferences, isReady, hasCompletedSetup, completeSetup]);
+  }), [preferences, setPreferences, applySyncedPreferences, isReady, hasCompletedSetup, completeSetup]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

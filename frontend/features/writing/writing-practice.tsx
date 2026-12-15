@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CheckCircle2, Info, Sparkles } from "lucide-react";
 import { useLanguage } from "@/app/language-provider";
 import { recordLearningActivity } from "@/lib/learning-data";
 import type { LanguageCode } from "@/lib/languages";
@@ -46,7 +47,7 @@ export function WritingPractice() {
 
   function completePractice() {
     if (recorded || !draft.trim()) return;
-    const saved = recordLearningActivity("writing", wordCount);
+    const saved = recordLearningActivity("writing", wordCount, preferences.target);
     setRecorded(saved);
     setStorageUnavailable(!saved);
   }
@@ -74,7 +75,7 @@ export function WritingPractice() {
       </div>
 
       <div className="writing-prompt">
-        <span><span aria-hidden="true">✦</span> {t("writingPromptLabel")}</span>
+        <span><Sparkles aria-hidden="true" size={14} /> {t("writingPromptLabel")}</span>
         <p lang={preferences.target}>{prompts[preferences.target][topic]}</p>
       </div>
 
@@ -110,8 +111,9 @@ export function WritingPractice() {
             <li>{t("writingReflectionGrammar")}</li>
             <li>{t("writingReflectionNaturalness")}</li>
           </ul>
-          <p className="module-notice"><span aria-hidden="true">ⓘ</span>{t("writingAssessmentUnavailable")}</p>
-          <button className="secondary-button" disabled={recorded} onClick={completePractice} type="button">
+          <p className="module-notice"><Info aria-hidden="true" size={15} /><span>{t("writingAssessmentUnavailable")}</span></p>
+          <button className={recorded ? "secondary-button recorded-button" : "secondary-button"} disabled={recorded} onClick={completePractice} type="button">
+            {recorded ? <CheckCircle2 aria-hidden="true" size={15} /> : null}
             {recorded ? t("writingPracticeRecorded") : t("writingCompletePractice")}
           </button>
           {storageUnavailable ? <p aria-live="polite" className="privacy-callout" role="status">{t("learningStorageUnavailable")}</p> : null}

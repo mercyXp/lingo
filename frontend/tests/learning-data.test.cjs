@@ -50,6 +50,20 @@ test("records completed activity and deduplicates saved and review words", () =>
   assert.equal(saved.activities.length, 1);
   assert.equal(saved.activities[0].words, 84);
   assert.deepEqual(saved.words.map((word) => word.word), ["Привет", "мир"]);
+
+  const removedId = saved.words[0].id;
+  assert.equal(learningData.deleteVocabularyWord(removedId), true);
+  assert.deepEqual(learningData.readLearningData(storage).words.map((word) => word.word), ["мир"]);
+});
+
+test("notifies registered sync listeners when learning data mutates", () => {
+  setBrowserStorage();
+  const events = [];
+  const unsubscribe = learningData.registerLearningDataSyncListener((event) => events.push(event.type));
+  assert.equal(learningData.recordLearningActivity("speaking", 0, "ru"), true);
+  assert.equal(learningData.addVocabularyWord({ word: "Спасибо", target: "ru", original: "en" }), "saved");
+  unsubscribe();
+  assert.deepEqual(events, ["activity", "words-added"]);
 });
 
 test("reports when browser storage cannot persist learning data", () => {

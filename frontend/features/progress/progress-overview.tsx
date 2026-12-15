@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRight, BookOpen, CheckCircle2, Clock3, Layers, Mic, PenLine, RotateCw, Sparkles } from "lucide-react";
+import { useAuth } from "@/app/auth-provider";
 import { useLanguage } from "@/app/language-provider";
 import { useLearningData } from "@/lib/use-learning-data";
 
 export function ProgressOverview() {
   const { preferences, t } = useLanguage();
+  const { user, syncStatus } = useAuth();
   const data = useLearningData();
   const reading = data.activities.filter((item) => item.kind === "reading");
   const writing = data.activities.filter((item) => item.kind === "writing");
@@ -27,25 +30,31 @@ export function ProgressOverview() {
     };
   });
   const chartMax = Math.max(1, ...lastSevenDays.map(({ count }) => count));
-  const chartPoints = lastSevenDays.map(({ count }, index) => {
-    const x = 20 + index * 110;
-    const y = 172 - (count / chartMax) * 132;
-    return `${x},${y}`;
-  }).join(" ");
+  const chartCoords = lastSevenDays.map(({ count }, index) => ({
+    x: 20 + index * 110,
+    y: 172 - (count / chartMax) * 132,
+  }));
+  const chartPoints = chartCoords.map(({ x, y }) => `${x},${y}`).join(" ");
+  const chartAreaPoints = `20,172 ${chartPoints} 680,172`;
   const stats = [
-    { label: t("progressWordsPracticed"), value: wordsPracticed, icon: "▤" },
-    { label: t("progressSavedWords"), value: savedWords.length, icon: "✦" },
-    { label: t("vocabularyDueLabel"), value: wordsDue.length, icon: "↻" },
-    { label: t("progressCompletedActivities"), value: data.activities.length, icon: "◷" },
-  ];
+    { label: t("progressWordsPracticed"), value: wordsPracticed, icon: BookOpen, tone: "blue" },
+    { label: t("progressSavedWords"), value: savedWords.length, icon: Sparkles, tone: "amber" },
+    { label: t("vocabularyDueLabel"), value: wordsDue.length, icon: RotateCw, tone: "violet" },
+    { label: t("progressCompletedActivities"), value: data.activities.length, icon: Clock3, tone: "emerald" },
+  ] as const;
+
+  const scopeNotice = user && syncStatus === "synced" ? t("cloudSyncSynced") : t("progressLocalNotice");
 
   return (
     <div className="progress-overview">
-      <div aria-label={t("progressLocalNotice")} className="progress-stat-grid">
-        {stats.map((stat) => (
-          <section className="progress-stat-card" data-icon={stat.icon} key={stat.label}>
-            <span>{stat.label}</span>
-            <strong>{stat.value}</strong>
+      <div aria-label={scopeNotice} className="progress-stat-grid">
+        {stats.map(({ label, value, icon: Icon, tone }) => (
+          <section className={`progress-stat-card tone-${tone}`} key={label}>
+            <span aria-hidden="true" className="progress-stat-icon"><Icon size={19} /></span>
+            <div className="progress-stat-copy">
+              <span>{label}</span>
+              <strong>{value}</strong>
+            </div>
           </section>
         ))}
       </div>
@@ -58,10 +67,17 @@ export function ProgressOverview() {
             </div>
             <figure aria-label={t("progressActivityTrend")} className="progress-chart">
               <svg aria-hidden="true" viewBox="0 0 700 200">
+                <defs>
+                  <linearGradient id="progressAreaGradient" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stopColor="#2563eb" stopOpacity="0.18" />
+                    <stop offset="100%" stopColor="#2563eb" stopOpacity="0.01" />
+                  </linearGradient>
+                </defs>
                 {[40, 84, 128, 172].map((y) => <line className="progress-chart-gridline" key={y} x1="20" x2="680" y1={y} y2={y} />)}
+                <polygon fill="url(#progressAreaGradient)" points={chartAreaPoints} />
                 <polyline className="progress-chart-line" points={chartPoints} />
                 {lastSevenDays.map(({ date, count }, index) => (
-                  <circle className="progress-chart-point" cx={20 + index * 110} cy={172 - (count / chartMax) * 132} key={date.toISOString()} r="5">
+                  <circle className="progress-chart-point" cx={chartCoords[index].x} cy={chartCoords[index].y} key={date.toISOString()} r="5">
                     <title>{`${new Intl.DateTimeFormat(preferences.original, { dateStyle: "medium" }).format(date)}: ${count}`}</title>
                   </circle>
                 ))}
@@ -75,18 +91,21 @@ export function ProgressOverview() {
 
           <section aria-labelledby="progress-activity-heading" className="progress-activity-panel">
             <div className="section-heading">
-              <div><h2 id="progress-activity-heading">{t("progressRecentActivity")}</h2><p>{t("progressLocalNotice")}</p></div>
+              <div><h2 id="progress-activity-heading">{t("progressRecentActivity")}</h2><p>{scopeNotice}</p></div>
             </div>
             {recent.length ? (
               <ol className="progress-activity-list">
-                {recent.map((activity) => (
-                  <li key={activity.id}>
-                    <span className="step-number" aria-hidden="true">{activity.kind === "reading" ? "▤" : activity.kind === "writing" ? "✎" : "◖"}</span>
-                    <strong>{t(activity.kind)}</strong>
-                    {activity.words > 0 ? <span>{activity.kind === "reading" ? t("progressWordsPracticed") : t("writingWordsRecorded")}: {activity.words}</span> : null}
-                    <time dateTime={new Date(activity.occurredAt).toISOString()}>{new Intl.DateTimeFormat(preferences.original, { dateStyle: "medium", timeStyle: "short" }).format(activity.occurredAt)}</time>
-                  </li>
-                ))}
+                {recent.map((activity) => {
+                  const Icon = activity.kind === "reading" ? BookOpen : activity.kind === "writing" ? PenLine : Mic;
+                  return (
+                    <li key={activity.id}>
+                      <span className="step-number" aria-hidden="true"><Icon size={15} /></span>
+                      <strong>{t(activity.kind)}</strong>
+                      {activity.words > 0 ? <span>{activity.kind === "reading" ? t("progressWordsPracticed") : t("writingWordsRecorded")}: {activity.words}</span> : null}
+                      <time dateTime={new Date(activity.occurredAt).toISOString()}>{new Intl.DateTimeFormat(preferences.original, { dateStyle: "medium", timeStyle: "short" }).format(activity.occurredAt)}</time>
+                    </li>
+                  );
+                })}
               </ol>
             ) : <p className="empty-copy progress-no-activity">{t("progressNoActivity")}</p>}
           </section>
@@ -103,13 +122,16 @@ export function ProgressOverview() {
             </ul>
           </section>
           <section className="progress-encouragement">
+            <div className="encouragement-badge"><CheckCircle2 aria-hidden="true" size={18} /></div>
             <h2>{t("progressEncouragementTitle")}</h2>
             <p>{t("progressEncouragementDetail")}</p>
-            <Link className="primary-button" href="/reading">{t("continueLearning")} <span aria-hidden="true">→</span></Link>
+            <Link className="primary-button" href="/reading">
+              {t("continueLearning")} <ArrowRight aria-hidden="true" size={15} />
+            </Link>
           </section>
         </aside>
       </div>
-      <p className="privacy-callout progress-scope-note">{t("progressScope")}</p>
+      <p className="privacy-callout progress-scope-note">{user ? t("cloudAccountSignedInAs") + " " + (user.email ?? "") : t("progressScope")}</p>
     </div>
   );
 }

@@ -1,5 +1,5 @@
-import { LingoApp } from "./lingo-app";
+import { LandingPage } from "@/components/landing-page";
 
 export default function HomePage() {
-  return <LingoApp />;
+  return <LandingPage />;
 }

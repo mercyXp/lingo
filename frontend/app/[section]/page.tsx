@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { LingoApp } from "../lingo-app";
 
-const sections = ["reading", "writing", "speaking", "vocabulary", "progress", "settings"];
+const sections = ["dashboard", "reading", "writing", "speaking", "vocabulary", "progress", "resources", "settings"];
 
 export default async function SectionPage({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;

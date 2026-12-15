@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CheckCircle2, Info, Mic, Volume2 } from "lucide-react";
 import { useLanguage } from "@/app/language-provider";
 import { recordLearningActivity } from "@/lib/learning-data";
 import { getLanguage, type LanguageCode } from "@/lib/languages";
@@ -87,7 +88,7 @@ export function SpeakingPractice() {
       </div>
 
       <div aria-hidden="true" className="speaking-visual">
-        <div className="speaking-mic-orbit"><span>◖</span></div>
+        <div className="speaking-mic-orbit"><span><Mic size={30} /></span></div>
         <div className="speaking-visual-wave"><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
       </div>
       <h3 className="speaking-start-heading">{t("speakingPracticeHeading")}</h3>
@@ -96,24 +97,28 @@ export function SpeakingPractice() {
         <span className="speaking-prompt-kicker">{t("speakingPromptTitle")}</span>
         <p lang={preferences.target}>{prompt}</p>
         <div className="speaking-prompt-actions">
-          <button className="secondary-button" onClick={speakPrompt} type="button">{t("speakingSpeakPrompt")}</button>
+          <button className="secondary-button" onClick={speakPrompt} type="button">
+            <Volume2 aria-hidden="true" size={15} />
+            {t("speakingSpeakPrompt")}
+          </button>
           <span className="privacy-callout">{t(`speakingChallenge${level[0].toUpperCase()}${level.slice(1)}` as "speakingChallengeBeginner" | "speakingChallengeIntermediate" | "speakingChallengeAdvanced")}</span>
         </div>
       </div>
 
-      <p className="module-notice"><span aria-hidden="true">ⓘ</span>{t("speakingNotConnected")}</p>
+      <p className="module-notice"><Info aria-hidden="true" size={15} /><span>{t("speakingNotConnected")}</span></p>
       {speechUnavailable ? <p aria-live="polite" className="privacy-callout">{t("readingTextToSpeechUnavailable")}</p> : null}
       <p className="privacy-callout speaking-privacy-note">{t("speakingNoRecording")}</p>
       <button
         className="primary-button"
         disabled={recorded}
         onClick={() => {
-          const saved = recordLearningActivity("speaking");
+          const saved = recordLearningActivity("speaking", 0, preferences.target);
           setRecorded(saved);
           setStorageUnavailable(!saved);
         }}
         type="button"
       >
+        {recorded ? <CheckCircle2 aria-hidden="true" size={16} /> : null}
         {recorded ? t("speakingPracticeRecorded") : t("speakingPracticeComplete")}
       </button>
       {storageUnavailable ? <p aria-live="polite" className="privacy-callout" role="status">{t("learningStorageUnavailable")}</p> : null}
